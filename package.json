@@ -11,7 +11,8 @@
     "dev": "tsx src/index.ts",
     "lint": "tsc --noEmit",
     "test": "vitest run",
-    "graphql:generate": "graphql-codegen --config codegen.ts"
+    "graphql:generate": "graphql-codegen --config codegen.ts",
+    "schema:pull": "graphql-codegen --config codegen.ts"
   },
   "dependencies": {
     "@sun/utils": "^0.1.13",
@@ -25,6 +26,7 @@
   "devDependencies": {
     "@graphql-codegen/cli": "6.0.1",
     "@graphql-codegen/client-preset": "5.1.1",
+    "@graphql-codegen/schema-ast": "^5.0.2",
     "@types/node": "^22.20.1",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0",
