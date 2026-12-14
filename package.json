@@ -4,8 +4,11 @@
   "description": "Interactive CLI quiz tutor",
   "type": "module",
   "bin": {
-    "sun-learn": "./dist/index.js"
+    "sun-learn": "dist/index.js"
   },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc",
     "dev": "tsx src/index.ts",
