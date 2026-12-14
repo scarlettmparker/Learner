@@ -35,6 +35,7 @@ import { runQuiz } from "./quiz/run.js";
 import { promptInput } from "./quiz/prompt.js";
 import { extractPriorQA } from "./quiz/blog-extract.js";
 import { bulkCreateQuestions, submitAnswer } from "./jocasta.js";
+import { postRemoteObject } from "./remote-object.js";
 
 type LearnOptions = {
   /**
@@ -603,9 +604,9 @@ async function runLearnSession(
   const toPersist = quiz.questions.filter((q) => q.type !== "mcq");
   if (toPersist.length) {
     const knowledgeRemote = parentChoice.id
-      ? `briareus:post:${parentChoice.id}`
+      ? postRemoteObject(parentChoice.id)
       : null;
-    const studyRemote = `briareus:post:${newId}`;
+    const studyRemote = postRemoteObject(newId);
     const inputs = toPersist.map((q) => ({
       stem: q.stem,
       answer: q.answer,
