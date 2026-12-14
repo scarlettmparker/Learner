@@ -1,13 +1,17 @@
 import { executeGraphQL } from "./auth.js";
 import {
   BulkCreateQuestionsDocument,
+  LinkQuestionDocument,
   ListQuestionsDocument,
   SubmitAnswerDocument,
   type AnswerInput,
   type BulkCreateQuestionsMutation,
   type BulkCreateQuestionsMutationVariables,
+  type LinkQuestionMutation,
+  type LinkQuestionMutationVariables,
   type ListQuestionsQuery,
   type ListQuestionsQueryVariables,
+  type Question,
   type QuestionInput,
   type SubmitAnswerMutation,
   type SubmitAnswerMutationVariables,
@@ -72,4 +76,47 @@ export async function listQuestions(
     token,
   );
   return data.questionQueries.listQuestions;
+}
+
+/**
+ * Lists every question for a remote object.
+ *
+ * @param remoteObject - remote object filter
+ * @param token - auth token
+ * @returns all questions
+ */
+export async function listAllQuestions(
+  remoteObject: string,
+  token: string,
+): Promise<Question[]> {
+  const items: Question[] = [];
+  let page = 0;
+  for (;;) {
+    const paged = await listQuestions(remoteObject, { page, size: 200 }, token);
+    items.push(...paged.items);
+    if (!paged.pageInfo.hasNextPage) break;
+    page++;
+  }
+  return items;
+}
+
+/**
+ * Links a question to another remote object.
+ *
+ * @param questionId - question id
+ * @param target - remote object key
+ * @param token - auth token
+ * @returns link result
+ */
+export async function linkQuestion(
+  questionId: string,
+  target: string,
+  token: string,
+) {
+  const data = await executeGraphQL<LinkQuestionMutation>(
+    LinkQuestionDocument,
+    { questionId, target } as LinkQuestionMutationVariables,
+    token,
+  );
+  return data.questionMutations.linkQuestion;
 }

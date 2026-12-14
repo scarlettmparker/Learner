@@ -1,0 +1,8 @@
+mutation LinkQuestion($questionId: ID!, $target: String!) {
+  questionMutations {
+    linkQuestion(questionId: $questionId, target: $target) {
+      message
+      id
+    }
+  }
+}

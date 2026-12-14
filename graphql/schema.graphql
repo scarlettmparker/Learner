@@ -1746,15 +1746,19 @@ type Question {
   createdAt: DateTime!
   explanation: String
   id: ID!
+  options: [String!]
   remoteObject: [String!]!
   stem: String!
+  type: QuestionType!
 }
 
 input QuestionInput {
   answer: String!
   explanation: String
+  options: [String!]
   remoteObject: [String!]
   stem: String!
+  type: QuestionType!
 }
 
 type QuestionMutations {
@@ -1764,9 +1768,15 @@ type QuestionMutations {
 }
 
 type QuestionQueries {
-  listAnswers(pagination: PaginationInput, questionId: ID!): PagedAnswers!
+  listAnswers(pagination: PaginationInput, questionIds: [ID!]!): PagedAnswers!
   listQuestions(pagination: PaginationInput, remoteObject: String): PagedQuestions!
   locateQuestion(id: ID!): Question
+}
+
+enum QuestionType {
+  FILL
+  MCQ
+  SHORT
 }
 
 """Reader-specific profile for a member."""

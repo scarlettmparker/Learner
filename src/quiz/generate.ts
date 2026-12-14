@@ -5,6 +5,7 @@ import { callLLM, type ChatMessage } from "../llm/client.js";
 import { loadConfig } from "../config.js";
 import type { WikiSummary, RelatedTopic } from "../sources/wikipedia.js";
 import { parseMarkdownToQuiz } from "./parse-markdown.js";
+import { normalizeStem } from "./normalize.js";
 import { verifyQuiz } from "./verify.js";
 import { extractSourceSpans, formatSpansForPrompt } from "./source-extract.js";
 
@@ -244,12 +245,7 @@ function dedupQuiz(quiz: Quiz): Quiz {
         duplicate = true;
         break;
       }
-      const normStem = (s: string): string =>
-        s
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, " ")
-          .trim();
-      if (normStem(k.stem) === normStem(q.stem)) {
+      if (normalizeStem(k.stem) === normalizeStem(q.stem)) {
         duplicate = true;
         break;
       }
@@ -521,18 +517,13 @@ function hasDistinctAnswersAndStems(quiz: Quiz): boolean {
   for (const q of quiz.questions) {
     if (stemContainsAnswer(q.stem, q.answer)) return false;
   }
-  const norm = (s: string) =>
-    s
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, " ")
-      .trim();
-  const answers = quiz.questions.map((q) => norm(q.answer));
+  const answers = quiz.questions.map((q) => normalizeStem(q.answer));
   if (new Set(answers).size !== answers.length) return false;
   for (let i = 0; i < quiz.questions.length; i++) {
     for (let j = i + 1; j < quiz.questions.length; j++) {
       const a = quiz.questions[i];
       const b = quiz.questions[j];
-      if (norm(a.stem) === norm(b.stem)) return false;
+      if (normalizeStem(a.stem) === normalizeStem(b.stem)) return false;
       if (
         b.stem.toLowerCase().includes(a.answer.toLowerCase().slice(0, 12)) &&
         a.answer.length > 12

@@ -10,7 +10,11 @@ import {
   fetchWikipediaSummary,
   searchWikipedia,
 } from "./sources/wikipedia.js";
-import { FilterOperator } from "./generated/graphql.js";
+import {
+  FilterOperator,
+  QuestionType,
+  type QuestionInput,
+} from "./generated/graphql.js";
 import {
   listBlogPosts as apiListBlogPosts,
   listChildrenPaged as apiListChildrenPaged,
@@ -29,13 +33,20 @@ import {
   pickParentInteractive,
 } from "./sun.js";
 import { withThinking } from "./ui/thinking.js";
-import { generateQuiz } from "./quiz/generate.js";
+import { generateQuiz, type QuizQuestion } from "./quiz/generate.js";
 import { buildMarkdown } from "./quiz/markdown.js";
 import { runQuiz } from "./quiz/run.js";
 import { promptInput } from "./quiz/prompt.js";
 import { extractPriorQA } from "./quiz/blog-extract.js";
-import { bulkCreateQuestions, submitAnswer } from "./jocasta.js";
+import {
+  bulkCreateQuestions,
+  linkQuestion,
+  listAllQuestions,
+  submitAnswer,
+} from "./jocasta.js";
 import { postRemoteObject } from "./remote-object.js";
+import { normalizeStem } from "./quiz/normalize.js";
+import { planQuestions } from "./quiz/reuse.js";
 
 type LearnOptions = {
   /**
@@ -303,6 +314,18 @@ function resolveDifficultyAndCount(
   if (explicit === "default" || explicit === "same" || !explicit)
     return { count: 10, difficulty: "default" };
   return { count: 5, difficulty: "basic" };
+}
+
+/**
+ * Maps a generated question type to the GraphQL enum.
+ *
+ * @param type - generated question type
+ * @returns GraphQL question type
+ */
+function toQuestionType(type: QuizQuestion["type"]): QuestionType {
+  if (type === "mcq") return QuestionType.Mcq;
+  if (type === "fill") return QuestionType.Fill;
+  return QuestionType.Short;
 }
 
 /**
@@ -600,30 +623,42 @@ async function runLearnSession(
   );
   printBlogLink(newId, displayTitle);
 
-  // Persist only blanks/short as concrete Question objects (mcq stays markdown-only).
-  const toPersist = quiz.questions.filter((q) => q.type !== "mcq");
-  if (toPersist.length) {
+  if (quiz.questions.length) {
     const knowledgeRemote = parentChoice.id
       ? postRemoteObject(parentChoice.id)
       : null;
     const studyRemote = postRemoteObject(newId);
-    const inputs = toPersist.map((q) => ({
-      stem: q.stem,
-      answer: q.answer,
-      explanation: q.explanation ?? "",
-      remoteObject: knowledgeRemote
-        ? [studyRemote, knowledgeRemote]
-        : [studyRemote],
-    }));
     try {
-      const bulk = await bulkCreateQuestions(inputs, token);
-      const questions = bulk.questions;
-      for (let i = 0; i < questions.length && i < answers.length; i++) {
-        const q = questions[i];
-        const a = answers.find((ans) => ans.question === q.stem);
-        if (!a) continue;
+      const existing = knowledgeRemote
+        ? await listAllQuestions(knowledgeRemote, token).catch(() => [])
+        : [];
+      const { reuse, create } = planQuestions(quiz.questions, existing);
+      const inputs: QuestionInput[] = create.map((q) => ({
+        type: toQuestionType(q.type),
+        stem: q.stem,
+        answer: q.answer,
+        explanation: q.explanation ?? "",
+        options: q.type === "mcq" ? q.options : undefined,
+        remoteObject: knowledgeRemote
+          ? [studyRemote, knowledgeRemote]
+          : [studyRemote],
+      }));
+      const created = inputs.length
+        ? (await bulkCreateQuestions(inputs, token)).questions
+        : [];
+      for (const item of reuse) {
+        await linkQuestion(item.questionId, studyRemote, token).catch(() => {});
+      }
+      const idByStem = new Map<string, string>();
+      for (const q of created) idByStem.set(normalizeStem(q.stem), q.id);
+      for (const item of reuse) {
+        idByStem.set(normalizeStem(item.generated.stem), item.questionId);
+      }
+      for (const a of answers) {
+        const questionId = idByStem.get(normalizeStem(a.question));
+        if (!questionId) continue;
         await submitAnswer(
-          q.id,
+          questionId,
           {
             myAnswer: a.myAnswer,
             correct: a.correct,
@@ -632,7 +667,11 @@ async function runLearnSession(
           token,
         ).catch(() => {});
       }
-      console.log(chalk.dim(`Persisted ${inputs.length} questions to Jocasta`));
+      console.log(
+        chalk.dim(
+          `Persisted ${created.length} new and ${reuse.length} reused questions to Jocasta`,
+        ),
+      );
     } catch (e) {
       console.log(
         chalk.yellow(`Jocasta persist skipped: ${(e as Error).message}`),

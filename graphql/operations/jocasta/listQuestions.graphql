@@ -3,9 +3,11 @@ query ListQuestions($remoteObject: String, $pagination: PaginationInput) {
     listQuestions(remoteObject: $remoteObject, pagination: $pagination) {
       items {
         id
+        type
         stem
         answer
         explanation
+        options
         remoteObject
         createdAt
       }

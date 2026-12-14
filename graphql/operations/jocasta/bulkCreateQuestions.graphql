@@ -4,9 +4,11 @@ mutation BulkCreateQuestions($inputs: [QuestionInput!]!) {
       message
       questions {
         id
+        type
         stem
         answer
         explanation
+        options
         remoteObject
         createdAt
       }
